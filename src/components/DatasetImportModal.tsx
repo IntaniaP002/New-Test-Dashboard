@@ -95,10 +95,10 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
     wwIdx: -1,
   });
 
-  // Filter rows if user chooses representative operating window (range 19:00 - 21:00)
+  // Filter rows if user chooses representative operating window (19:00 - 21:59)
   const displayedRows = useMemo(() => {
     return filter19to21Only
-      ? previewRows.filter((r) => isTimeInRange19to21(r.time) || r.realPower >= 21.0)
+      ? previewRows.filter((r) => isTimeInRange19to21(r.time))
       : previewRows;
   }, [filter19to21Only, previewRows]);
 
@@ -991,10 +991,10 @@ export const DatasetImportModal: React.FC<DatasetImportModalProps> = ({
                         ? 'bg-amber-600 text-white border-amber-700'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
                     }`}
-                    title="Filter data hanya jam 19:00-21:00 atau beban 20-24 MW"
+                    title="Filter data hanya pada rentang pukul 19:00 - 21:59"
                   >
                     <Filter className="w-3 h-3" />
-                    <span>{filter19to21Only ? 'Menampilkan 19-21h / 20-24MW Saja' : 'Filter 19-21h / 20-24MW'}</span>
+                    <span>{filter19to21Only ? 'Menampilkan 19:00-21:59 Saja' : 'Filter 19:00-21:59'}</span>
                   </button>
                 </div>
               </div>

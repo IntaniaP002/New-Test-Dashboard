@@ -35,6 +35,7 @@ import {
   deriveWaterWashEvents,
   evaluateOperationalRecord,
   isTimeInRange19to21,
+  selectEarliestPerHourIn19to21,
 } from './utils/calculations';
 import { calculateOverallForecast } from './utils/forecastEngine';
 import { standardizeDate } from './utils/dataNormalizer';
@@ -321,10 +322,8 @@ export default function App() {
       const sorted = [...inputHistoryRecords].sort(compareRecordsChronologically);
       return sorted[sorted.length - 1];
     }
-    if (evaluatedRecords.length === 0) return null;
-    const sorted = [...evaluatedRecords].sort(compareRecordsChronologically);
-    return sorted[sorted.length - 1];
-  }, [inputHistoryRecords, evaluatedRecords]);
+    return null;
+  }, [inputHistoryRecords]);
 
   const forecastSummary = useMemo(() => {
     return calculateOverallForecast(inputHistoryRecords, baseline, thresholds);
@@ -642,55 +641,50 @@ export default function App() {
 
     try {
       if (setAsBaseline && newInputs.length > 0) {
-        const firstDate = newInputs[0].date;
-        const allFirstDay = newInputs.filter((i) => i.date === firstDate);
-        const window19to21 = allFirstDay.filter((i) => isTimeInRange19to21(i.time));
-        const power20to24 = allFirstDay.filter((i) => i.realPower >= 20.0 && i.realPower <= 24.0);
-        const firstDayInputs =
-          window19to21.length > 0
-            ? window19to21
-            : power20to24.length > 0
-            ? power20to24
-            : allFirstDay;
+        const inputsIn19to21 = newInputs.filter((i) => isTimeInRange19to21(i.time));
+        if (inputsIn19to21.length > 0) {
+          const firstDate = inputsIn19to21[0].date;
+          const firstDayInputs = selectEarliestPerHourIn19to21(
+            inputsIn19to21.filter((i) => i.date === firstDate)
+          );
 
-        let t1 = newInputs[0].T1_7;
-        let p1 = newInputs[0].P1_7;
-        let p3 = newInputs[0].P3_0;
-        let pw = newInputs[0].realPower;
+          let t1 = firstDayInputs[0].T1_7;
+          let p1 = firstDayInputs[0].P1_7;
+          let p3 = firstDayInputs[0].P3_0;
+          let pw = firstDayInputs[0].realPower;
 
-        if (firstDayInputs.length > 1) {
-          const getMed = (arr: (number | undefined | null)[]) => {
-            const valid = arr.filter((x): x is number => typeof x === 'number' && !isNaN(x));
-            if (valid.length === 0) return null;
-            const s = [...valid].sort((a, b) => a - b);
-            const m = Math.floor(s.length / 2);
-            return s.length % 2 === 0 ? (s[m - 1] + s[m]) / 2 : s[m];
+          if (firstDayInputs.length > 1) {
+            const getAvg = (arr: (number | undefined | null)[]) => {
+              const valid = arr.filter((x): x is number => typeof x === 'number' && !isNaN(x));
+              if (valid.length === 0) return null;
+              return valid.reduce((sum, v) => sum + v, 0) / valid.length;
+            };
+            const avgT1 = getAvg(firstDayInputs.map((i) => i.T1_7));
+            t1 = avgT1 !== null ? Number(avgT1.toFixed(1)) : undefined;
+            p1 = Number((getAvg(firstDayInputs.map((i) => i.P1_7)) ?? p1).toFixed(2));
+            p3 = Number((getAvg(firstDayInputs.map((i) => i.P3_0)) ?? p3).toFixed(2));
+            pw = Number((getAvg(firstDayInputs.map((i) => i.realPower)) ?? pw).toFixed(2));
+          }
+
+          const pr = p1 > 0 ? Number((p3 / p1).toFixed(4)) : null;
+
+          const nextBaseline: BaselineConfig = {
+            isConfigured: true,
+            T1_7: t1,
+            P1_7: p1,
+            P3_0: p3,
+            PR: pr,
+            realPower: pw,
+            date: firstDate,
+            time: firstDayInputs.length > 1 ? 'Daily Average (19:00-21:59)' : firstDayInputs[0].time,
+            referenceDescription:
+              firstDayInputs.length > 1
+                ? `Imported daily average baseline 19:00-21:59 (${firstDate}, ${firstDayInputs.length} readings)`
+                : `Imported baseline (${firstDate} ${firstDayInputs[0].time})`,
+            setAt: new Date().toISOString(),
           };
-          const medT1 = getMed(firstDayInputs.map((i) => i.T1_7));
-          t1 = medT1 !== null ? Number(medT1.toFixed(1)) : undefined;
-          p1 = Number((getMed(firstDayInputs.map((i) => i.P1_7)) ?? p1).toFixed(2));
-          p3 = Number((getMed(firstDayInputs.map((i) => i.P3_0)) ?? p3).toFixed(2));
-          pw = Number((getMed(firstDayInputs.map((i) => i.realPower)) ?? pw).toFixed(2));
+          await savePlantBaselineInCloud(nextBaseline, uid);
         }
-
-        const pr = p1 > 0 ? Number((p3 / p1).toFixed(4)) : null;
-
-        const nextBaseline: BaselineConfig = {
-          isConfigured: true,
-          T1_7: t1,
-          P1_7: p1,
-          P3_0: p3,
-          PR: pr,
-          realPower: pw,
-          date: firstDate,
-          time: firstDayInputs.length > 1 ? 'Daily Average' : newInputs[0].time,
-          referenceDescription:
-            firstDayInputs.length > 1
-              ? `Imported daily average baseline (${firstDate}, ${firstDayInputs.length} readings)`
-              : `Imported baseline (${firstDate} ${newInputs[0].time})`,
-          setAt: new Date().toISOString(),
-        };
-        await savePlantBaselineInCloud(nextBaseline, uid);
       }
 
       setSelectedRecordId(null);

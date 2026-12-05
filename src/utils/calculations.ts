@@ -904,26 +904,83 @@ export function getAverage(values: (number | undefined | null)[]): number | null
   return sum / valid.length;
 }
 
-/**
- * Checks whether a given time string falls within the 19:00 - 21:00 operating window.
- * Format accepted: HH:MM, HH:MM:SS, HH.MM, HH.MM.SS
- */
-export function isTimeInRange19to21(timeStr: string | undefined): boolean {
-  if (!timeStr) return false;
-  const match = timeStr.trim().match(/^(\d{1,2})[:.](\d{2})/);
-  if (!match) return false;
-  const hour = parseInt(match[1], 10);
+function parseTimeToHourAndSeconds(
+  timeStr: string | undefined
+): { hour: number; totalSeconds: number } | null {
+  if (!timeStr) return null;
+  const trimmed = timeStr.trim();
+  const match = trimmed.match(/^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?(?:\s*(AM|PM))?/i);
+  if (!match) return null;
+  let hour = parseInt(match[1], 10);
   const minute = parseInt(match[2], 10);
-  const totalMinutes = hour * 60 + minute;
-  // 19:00 is 19 * 60 = 1140 minutes
-  // 21:00 is 21 * 60 = 1260 minutes (inclusive of 21:00)
-  return totalMinutes >= 1140 && totalMinutes <= 1260;
+  const second = match[3] ? parseInt(match[3], 10) : 0;
+  const meridiem = match[4]?.toUpperCase();
+
+  if (meridiem === 'PM' && hour < 12) {
+    hour += 12;
+  } else if (meridiem === 'AM' && hour === 12) {
+    hour = 0;
+  }
+
+  if (
+    isNaN(hour) ||
+    isNaN(minute) ||
+    isNaN(second) ||
+    hour < 0 ||
+    hour > 23 ||
+    minute < 0 ||
+    minute > 59 ||
+    second < 0 ||
+    second > 59
+  ) {
+    return null;
+  }
+
+  return {
+    hour,
+    totalSeconds: hour * 3600 + minute * 60 + second,
+  };
 }
 
 /**
- * Aggregates a list of operational records by date into daily average records.
- * For any date with multiple hourly readings, calculates the arithmetic average values
- * strictly from readings in the 19:00 - 21:00 window, and evaluates cleanly against active baseline & thresholds.
+ * Checks whether a given time string falls within the 19:00 - 21:59 operating window (hours 19, 20, and 21).
+ * Formats accepted: HH:MM, HH:MM:SS, HH.MM, HH.MM.SS (24h or optional AM/PM).
+ * Examples: 19:00:00, 19:10:00, 20:30:00, 21:10:00, 21:59:59 -> true; 18:59:59, 22:00:00 -> false.
+ */
+export function isTimeInRange19to21(timeStr: string | undefined): boolean {
+  const parsed = parseTimeToHourAndSeconds(timeStr);
+  return parsed !== null && parsed.hour >= 19 && parsed.hour <= 21;
+}
+
+/**
+ * Selects readings within 19:00 - 21:59, keeping only the earliest reading per hour slot
+ * (19:xx, 20:xx, and 21:xx).
+ * Example: if a date has 21:00 and 21:51, only 21:00 is kept for the 21:xx slot.
+ */
+export function selectEarliestPerHourIn19to21<T extends { time?: string }>(dayRecords: T[]): T[] {
+  const earliestByHour = new Map<number, { record: T; totalSeconds: number }>();
+
+  for (const rec of dayRecords) {
+    const parsed = parseTimeToHourAndSeconds(rec.time);
+    if (!parsed || parsed.hour < 19 || parsed.hour > 21) continue;
+
+    const existing = earliestByHour.get(parsed.hour);
+    if (!existing || parsed.totalSeconds < existing.totalSeconds) {
+      earliestByHour.set(parsed.hour, { record: rec, totalSeconds: parsed.totalSeconds });
+    }
+  }
+
+  return [19, 20, 21]
+    .map((h) => earliestByHour.get(h)?.record)
+    .filter((r): r is T => r !== undefined);
+}
+
+/**
+ * Aggregates a list of operational records by date into daily average records for Performa Kompresor.
+ * Strictly averages ONLY readings within the 19:00 - 21:59 window (hours 19, 20, 21),
+ * taking only the earliest reading in each hour slot if multiple readings exist in the same hour.
+ * Dates with no readings inside 19:00 - 21:59 are excluded from Performa Kompresor so daytime
+ * readings are never mixed into compressor performance.
  */
 export function aggregateRecordsByDailyAverage(
   records: OperationalRecord[],
@@ -946,29 +1003,22 @@ export function aggregateRecordsByDailyAverage(
     const allDayRecords = groupsByDate.get(date) || [];
     if (allDayRecords.length === 0) continue;
 
-    // 1. Priority: Filter strictly to data that ranges from 19:00 - 21:00
-    const window19to21Records = allDayRecords.filter((r) => isTimeInRange19to21(r.time));
-    // 2. Fallback: If no 19:00 - 21:00 data, average data that has real power 20 - 24 MW
-    const power20to24Records = allDayRecords.filter((r) => r.realPower >= 20.0 && r.realPower <= 24.0);
+    // Strictly filter to 19:00 - 21:59 and keep only the earliest reading per hour (19:xx, 20:xx, 21:xx)
+    const dayRecords = selectEarliestPerHourIn19to21(allDayRecords);
+    if (dayRecords.length === 0) continue;
 
-    let dayRecords: OperationalRecord[];
-    let filterDescription: string;
-
-    if (window19to21Records.length > 0) {
-      dayRecords = window19to21Records;
-      filterDescription = `19:00-21:00 (${dayRecords.length} data)`;
-    } else if (power20to24Records.length > 0) {
-      dayRecords = power20to24Records;
-      filterDescription = `Power 20-24MW (${dayRecords.length} data)`;
-    } else {
-      dayRecords = allDayRecords;
-      filterDescription = `All Available (${dayRecords.length} data)`;
-    }
+    const filterDescription = `19:00-21:59 (${dayRecords.length} data)`;
+    const anyWW = allDayRecords.some((r) => r.isWaterWashEvent);
 
     if (dayRecords.length === 1) {
       const single = dayRecords[0];
       // Always re-evaluate cleanly against current baseline & thresholds
-      const evaluated = evaluateOperationalRecord(single, single.id, baseline, thresholds);
+      const evaluated = evaluateOperationalRecord(
+        { ...single, isWaterWashEvent: anyWW || single.isWaterWashEvent },
+        single.id,
+        baseline,
+        thresholds
+      );
       result.push({
         ...evaluated,
         hourlyObservationsCount: 1,
@@ -994,7 +1044,6 @@ export function aggregateRecordsByDailyAverage(
     const avgFNH = fNHAvg !== null ? Number(fNHAvg.toFixed(3)) : undefined;
     const nhSpeedAvg = getAverage(dayRecords.map((r) => r.nhSpeed));
     const avgNHSpeed = nhSpeedAvg !== null ? Number(nhSpeedAvg.toFixed(1)) : undefined;
-    const anyWW = allDayRecords.some((r) => r.isWaterWashEvent);
 
     const rawInput: OperationalInput = {
       date,
@@ -1062,8 +1111,9 @@ function getMedian(values: (number | undefined | null)[]): number | null {
 }
 
 /**
- * Creates a representative record for a given date by calculating the average of all hourly readings on that day.
- * If 19:00 - 21:00 or high load readings exist, those are prioritized, else all readings for the date are used.
+ * Creates a representative record for a given date by averaging strictly the earliest reading per hour
+ * in the 19:00 - 21:59 window on that day.
+ * Returns undefined if no readings exist inside the 19:00 - 21:59 window.
  */
 function createDailyRepresentativeRecord(
   dateStr: string,
@@ -1071,22 +1121,8 @@ function createDailyRepresentativeRecord(
 ): OperationalRecord | undefined {
   if (allDayRecords.length === 0) return undefined;
 
-  const window19to21Records = allDayRecords.filter((r) => isTimeInRange19to21(r.time));
-  const power20to24Records = allDayRecords.filter((r) => r.realPower >= 20.0 && r.realPower <= 24.0);
-
-  let dayRecords: OperationalRecord[];
-  let filterDesc: string;
-
-  if (window19to21Records.length > 0) {
-    dayRecords = window19to21Records;
-    filterDesc = `19:00-21:00 (${dayRecords.length} data)`;
-  } else if (power20to24Records.length > 0) {
-    dayRecords = power20to24Records;
-    filterDesc = `Power 20-24MW (${dayRecords.length} data)`;
-  } else {
-    dayRecords = allDayRecords;
-    filterDesc = `All Available (${dayRecords.length} data)`;
-  }
+  const dayRecords = selectEarliestPerHourIn19to21(allDayRecords);
+  if (dayRecords.length === 0) return undefined;
 
   if (dayRecords.length === 1) return dayRecords[0];
 

@@ -243,9 +243,9 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
     return false;
   }, [records]);
 
-  // Use the Input History table dataset directly (or aggregate from records if not provided)
+  // Use the Input History table dataset directly (strict 19:00 - 21:00 daily average)
   const displayedRecords = useMemo(() => {
-    if (inputHistoryRecords && inputHistoryRecords.length > 0) {
+    if (inputHistoryRecords !== undefined) {
       return inputHistoryRecords;
     }
     return aggregateRecordsByDailyAverage(records, baseline, thresholds);
@@ -266,11 +266,10 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
     return dates;
   }, [records]);
 
-  // Available unique dates for Efisiensi Kompresor overview card
+  // Available unique dates for Efisiensi Kompresor overview card (strictly 19:00 - 21:00 dates)
   const availableEfisiensiDates = useMemo(() => {
-    const pool = displayedRecords && displayedRecords.length > 0 ? displayedRecords : records;
-    return Array.from(new Set(pool.map((r) => r.date))).sort().reverse();
-  }, [displayedRecords, records]);
+    return Array.from(new Set(displayedRecords.map((r) => r.date))).sort().reverse();
+  }, [displayedRecords]);
 
   // Available unique dates for PB Synthesis overview card
   const availablePbOverviewDates = useMemo(() => {
@@ -324,25 +323,19 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
     return Math.ceil(filteredPbRecords.length / pbPageSize);
   }, [filteredPbRecords, pbPageSize]);
 
-  // Latest record for Efisiensi Kompresor (Water Washing) monitoring overview (respects card date filter & newest first)
+  // Latest record for Efisiensi Kompresor (Water Washing) monitoring overview (strictly 19:00 - 21:00 daily average)
   const latestEfisiensiRecord = useMemo(() => {
-    const pool = displayedRecords && displayedRecords.length > 0
-      ? displayedRecords
-      : records && records.length > 0
-      ? records
-      : [];
-
-    if (pool.length === 0) return null;
+    if (!displayedRecords || displayedRecords.length === 0) return null;
 
     if (efisiensiDateFilter === 'ALL') {
-      return [...pool].sort((a, b) => {
+      return [...displayedRecords].sort((a, b) => {
         const cmp = b.date.localeCompare(a.date);
         if (cmp !== 0) return cmp;
         return (b.time || '').localeCompare(a.time || '');
       })[0];
     }
 
-    const onDate = pool.filter((r) => r.date === efisiensiDateFilter);
+    const onDate = displayedRecords.filter((r) => r.date === efisiensiDateFilter);
     if (onDate.length === 0) return null;
 
     return [...onDate].sort((a, b) => {
@@ -350,7 +343,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
       if (cmp !== 0) return cmp;
       return (b.time || '').localeCompare(a.time || '');
     })[0];
-  }, [displayedRecords, records, efisiensiDateFilter]);
+  }, [displayedRecords, efisiensiDateFilter]);
 
   // Worst-case record & daily status breakdown for PB Synthesis monitoring overview
   // Picks the highest-severity reading (WARNING > RECOMMEND WATER WASH > CAUTION > NORMAL) on the selected/latest date,
@@ -1121,7 +1114,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                   className={`inline-flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-sm sm:text-base font-black tracking-wide uppercase border shadow-sm ${badgeStyle}`}
                 >
                   {overallHasData && (
-                    <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+                    <span className={`w-2.5 h-2.5 rounded-full bg-white ${overallIsWW || overallIsWarning ? 'animate-pulse' : ''}`} />
                   )}
                   <span>{overallLabel}</span>
                 </span>
@@ -1195,7 +1188,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
             const cardBgClass = !latestEfisiensiRecord
               ? 'border-slate-200 bg-slate-50/70'
               : isWW
-              ? 'border-2 border-rose-500 bg-gradient-to-br from-rose-50 via-rose-50/80 to-rose-100/50 shadow-sm shadow-rose-500/10 animate-pulse'
+              ? 'border-2 border-rose-500 bg-gradient-to-br from-rose-50 via-rose-50/80 to-rose-100/50 shadow-sm shadow-rose-500/10'
               : isCaution
               ? 'border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-amber-50/80 to-amber-100/50 shadow-sm shadow-amber-500/10'
               : 'border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-emerald-50/80 to-teal-50/50 shadow-sm shadow-emerald-500/10';
@@ -1258,7 +1251,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                         <span
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm sm:text-base font-black tracking-wide uppercase border shadow-sm ${badgeClass}`}
                         >
-                          <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-white" />
                           {isWW
                             ? 'RECOMMEND WATER WASH'
                             : isCaution
@@ -1377,9 +1370,9 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
             const cardBgClass = !latestPbOverview?.evalRes
               ? 'border-slate-200 bg-slate-50/70'
               : isWarning
-              ? 'border-2 border-rose-900 bg-gradient-to-br from-rose-100/70 via-rose-200/50 to-rose-300/40 shadow-md shadow-rose-950/20 animate-pulse'
+              ? 'border-2 border-rose-900 bg-gradient-to-br from-rose-100/70 via-rose-200/50 to-rose-300/40 shadow-md shadow-rose-950/20'
               : isRecommendWW
-              ? 'border-2 border-rose-500 bg-gradient-to-br from-rose-50 via-rose-50/80 to-rose-100/50 shadow-sm shadow-rose-500/10 animate-pulse'
+              ? 'border-2 border-rose-500 bg-gradient-to-br from-rose-50 via-rose-50/80 to-rose-100/50 shadow-sm shadow-rose-500/10'
               : isCaution
               ? 'border-2 border-amber-400 bg-gradient-to-br from-amber-50 via-amber-50/80 to-amber-100/50 shadow-sm shadow-amber-500/10'
               : 'border-2 border-emerald-400 bg-gradient-to-br from-emerald-50 via-emerald-50/80 to-teal-50/50 shadow-sm shadow-emerald-500/10';
@@ -1482,7 +1475,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                         <span
                           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm sm:text-base font-black tracking-wide uppercase border shadow-sm ${badgeClass}`}
                         >
-                          <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-white" />
                           {isWarning
                             ? 'WARNING'
                             : isRecommendWW
@@ -2119,11 +2112,11 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                 <h4 className="text-xs font-bold text-slate-900 flex items-center gap-2">
                   <span>Performa Kompresor History</span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-100 text-sky-800 border border-sky-200">
-                    Daily Average Log (19:00 - 21:00 / Beban 20 - 24 MW)
+                    Daily Average Log (19:00 - 21:59)
                   </span>
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Chronological log of verified operational readings. Rata-rata harian dihitung dari data jam 19:00 - 21:00, atau data dengan beban 20 - 24 MW jika data jam 19:00-21:00 tidak ditemukan.
+                  Chronological log of verified operational readings. Rata-rata harian Performa Kompresor dihitung dari data pukul 19:00 - 21:59 (jika ada lebih dari 1 data di jam yang sama, hanya data paling awal yang dihitung).
                 </p>
               </div>
 
@@ -2190,7 +2183,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
 
             {displayedRecords.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">
-                Belum ada data operasional harian. Tambahkan pembacaan data di form atas atau impor file.
+                Belum ada data pada rentang pukul 19:00 - 21:59 untuk Performa Kompresor. Data di luar rentang waktu tersebut tetap tersimpan di tab PB Synthesis History.
               </div>
             ) : (
               <div>
