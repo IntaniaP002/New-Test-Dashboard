@@ -619,12 +619,14 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
                 <span className="bg-rose-100 text-rose-900 px-2 py-0.5 rounded font-semibold border border-rose-300 text-[11px]">
                   Asumsi: {rhPerDay} Jam Operasi / Hari
                 </span>
-                <span className="text-rose-400">•</span>
-                <span>
-                  {forecastWW !== null && forecastWW > 0
-                    ? `Sisa ${forecastWW} hari kalender prosedur persiapan & cooldown`
-                    : 'Target tanggal pelaksanaan tercapai — laksanakan Water Wash'}
-                </span>
+                {forecastWW !== null && forecastWW > 0 && (
+                  <>
+                    <span className="text-rose-400">•</span>
+                    <span>
+                      Sisa {forecastWW} hari kalender prosedur persiapan &amp; cooldown
+                    </span>
+                  </>
+                )}
                 {baselineDate && (
                   <>
                     <span className="text-rose-400">•</span>
@@ -984,7 +986,7 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
                 )}
                 {activeFc.slope !== null && (
                   <div className="flex items-center gap-1">
-                    <span className="text-slate-500">Slope (b):</span>
+                    <span className="text-slate-500">Laju Penurunan:</span>
                     <strong
                       className={
                         activeFc.slope > 0 ? 'text-rose-700 font-bold' : 'text-emerald-700'
@@ -1031,7 +1033,7 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
               ) : activeFc.status === 'NO PROJECTED THRESHOLD CROSSING' ? (
                 <span className="text-emerald-700 font-medium flex items-center gap-1">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                  Water Wash: &gt;120 Jam Operasi (&gt;30 Hari Lagi) (Tren deteriorasi stabil / membaik, slope: {activeFc.slope}%/hari)
+                  Water Wash: &gt;120 Jam Operasi (&gt;30 Hari Lagi) (Tren deteriorasi stabil / membaik, laju penurunan: {activeFc.slope}%/hari)
                 </span>
               ) : (
                 <span className="text-amber-700 italic flex items-center gap-1">
@@ -1369,8 +1371,8 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
                           {fc.currentDeterioration !== null ? `${fc.currentDeterioration}%` : '—'}
                         </strong>
                       </div>
-                      <div>
-                        Slope:{' '}
+                      <div title="Rata-rata laju penurunan performa (deteriorasi) per hari">
+                        Laju Penurunan:{' '}
                         <strong
                           className={
                             fc.slope !== null && fc.slope > 0 ? 'text-rose-600' : 'text-slate-700'
