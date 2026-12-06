@@ -591,16 +591,8 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
         /* CASE 1: FULL CONDITION SATISFIED: PR AND P3.0 AND Real Power -> 12 JAM OPERASI / 3 HARI LAGI */
         <div className="p-4 rounded-md bg-gradient-to-r from-rose-50 via-rose-100/75 to-amber-50 border-2 border-rose-400 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-16 h-16 rounded-full bg-rose-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md ring-4 ring-rose-200 font-black">
-              <span className="text-base leading-none font-black">
-                {runningHours !== null ? runningHours : 12}
-              </span>
-              <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5 text-rose-100 text-center leading-tight">
-                Jam Operasi
-              </span>
-              <span className="text-[8px] font-bold text-rose-200 leading-none mt-0.5">
-                ({forecastWW !== null ? (forecastWW === 0 ? 'Hari-H' : `${forecastWW} Hari`) : '3 Hari'})
-              </span>
+            <div className="p-3 rounded-xl bg-rose-600 text-white border border-rose-700 shadow-xs shrink-0">
+              <AlertTriangle className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base sm:text-lg font-black text-rose-950">
@@ -662,18 +654,12 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
             : 'bg-gradient-to-r from-sky-50/95 via-blue-50/70 to-indigo-50/50 border-sky-300'
         }`}>
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className={`w-16 h-16 rounded-full text-white flex flex-col items-center justify-center shrink-0 shadow-md font-black ring-4 ${
+            <div className={`p-3 rounded-xl text-white border shadow-xs shrink-0 ${
               isPantauOperationalState || isPantauCapped
-                ? 'bg-amber-600 ring-amber-200'
-                : 'bg-sky-600 ring-sky-200'
+                ? 'bg-amber-600 border-amber-700'
+                : 'bg-sky-600 border-sky-700'
             }`}>
-              <span className="text-base leading-none font-black">~{runningHours}</span>
-              <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5 text-sky-100 text-center leading-tight">
-                Jam Operasi
-              </span>
-              <span className="text-[8px] font-bold text-sky-200 leading-none mt-0.5">
-                (~{forecastWW} Hari)
-              </span>
+              <Clock className="w-6 h-6" />
             </div>
             <div>
               <div className="text-base sm:text-lg font-black text-slate-900 mt-0.5 flex items-center gap-2 flex-wrap">
@@ -732,7 +718,7 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
                     <div>
                       <span className="font-bold">Dibatasi Jendela Caution (Maks. {pantauCapDays || 15} Hari / {pantauCapHours || 60} Jam Operasi):</span>{' '}
                       <span>
-                        Unit saat ini berada dalam <strong>Status Caution</strong> (bobot lolos ambang batas telah mencapai &ge;50% dengan parameter <strong>{reachedParameters.length > 0 ? reachedParameters.map((p) => getParamLabel(p)).join(', ') : 'PR, P3.0'}</strong> melampaui ambang batas). Proyeksi regresi linier dibatasi maksimal <strong>{pantauCapDays || 15} hari ({pantauCapHours || 60} jam operasi)</strong> dengan pertimbangan historis operasional: siklus pemicu Water Wash tercepat adalah <strong>22 hari (88 jam)</strong>, dikurangi <strong>7 hari (28 jam)</strong> minimum observasi regresi (22 &minus; 7 = <strong>15 hari / 60 jam</strong>) untuk menjamin waktu persiapan Water Wash tetap aman dan proporsional.
+                        Unit saat ini berada dalam <strong>Status Caution</strong> (<strong>2 dari 3 parameter</strong> — <strong>{reachedParameters.length > 0 ? reachedParameters.map((p) => getParamLabel(p)).join(', ') : 'PR, P3.0'}</strong> — telah melampaui ambang batas). Proyeksi regresi linier dibatasi maksimal <strong>{pantauCapDays || 15} hari ({pantauCapHours || 60} jam operasi)</strong> dengan pertimbangan historis operasional: siklus pemicu Water Wash tercepat adalah <strong>22 hari (88 jam)</strong>, dikurangi <strong>7 hari (28 jam)</strong> minimum observasi regresi (22 &minus; 7 = <strong>15 hari / 60 jam</strong>) untuk menjamin waktu persiapan Water Wash tetap aman dan proporsional.
                       </span>
                     </div>
                   </div>
@@ -770,9 +756,8 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
         /* CASE 3: INSUFFICIENT DATA -> MEMBUTUHKAN N DATA LAGI */
         <div className="p-4 bg-amber-50/90 border border-amber-300 rounded text-xs text-amber-950 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-14 h-14 rounded-full bg-amber-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md font-black ring-4 ring-amber-200">
-              <span className="text-base leading-none">{dailyRecords.length}/{MIN_FORECAST_OBSERVATIONS}</span>
-              <span className="text-[9px] font-bold uppercase tracking-wider mt-0.5 text-amber-100">Data</span>
+            <div className="p-3 rounded-xl bg-amber-600 text-white border border-amber-700 shadow-xs shrink-0">
+              <Calendar className="w-6 h-6" />
             </div>
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-amber-800 flex items-center gap-2">
@@ -796,14 +781,8 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
         /* CASE 4: TREND NOT INCREASING (SLOPE <= 0) -> >120 JAM OPERASI / >30 HARI (KONDISI STABIL) */
         <div className="p-4 bg-emerald-50/90 border border-emerald-300 rounded text-xs text-emerald-950 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5">
-            <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex flex-col items-center justify-center shrink-0 shadow-md font-black ring-4 ring-emerald-200">
-              <span className="text-sm leading-none font-black">&gt;120</span>
-              <span className="text-[8px] font-extrabold uppercase tracking-wider mt-0.5 text-emerald-100 text-center leading-tight">
-                Jam Operasi
-              </span>
-              <span className="text-[8px] font-bold text-emerald-200 leading-none mt-0.5">
-                (&gt;30 Hari)
-              </span>
+            <div className="p-3 rounded-xl bg-emerald-600 text-white border border-emerald-700 shadow-xs shrink-0">
+              <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
               <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-2">

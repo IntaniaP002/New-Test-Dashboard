@@ -27,7 +27,6 @@ import {
   WaterWashEvent,
 } from '../types';
 import {
-  INDICATOR_WEIGHTS,
   WATER_WASH_DECISION_RULES,
 } from '../data/initialData';
 import { WaterWashDetailModal } from './WaterWashDetailModal';
@@ -228,56 +227,69 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const rec = getRecommendation();
 
-  // Performance Index & Decision evaluation for active record
-  const piScore = activeRecord?.performanceIndex ?? null;
-  const contrib = activeRecord?.performanceIndexContribution;
-
+  // Parameter threshold count & decision evaluation for active record (0/3 - 3/3)
   const isPrInvalid = Boolean(activeRecord && (activeRecord.P1_7 <= 0 || activeRecord.P3_0 <= 0 || activeRecord.pr <= 0));
   const isP3Invalid = Boolean(activeRecord && activeRecord.P3_0 <= 0);
   const isPowerInvalid = Boolean(activeRecord && activeRecord.realPower <= 0);
 
-  const prMet = Boolean(!isPrInvalid && (activeRecord?.prThresholdReached || (contrib && contrib.pr >= INDICATOR_WEIGHTS.pr)));
-  const p3Met = Boolean(!isP3Invalid && (activeRecord?.p3ThresholdReached || (contrib && contrib.p3 >= INDICATOR_WEIGHTS.p3)));
-  const powerMet = Boolean(!isPowerInvalid && (activeRecord?.powerThresholdReached || (contrib && contrib.power >= INDICATOR_WEIGHTS.power)));
+  const prMet = Boolean(!isPrInvalid && activeRecord?.prThresholdReached);
+  const p3Met = Boolean(!isP3Invalid && activeRecord?.p3ThresholdReached);
+  const powerMet = Boolean(!isPowerInvalid && activeRecord?.powerThresholdReached);
 
   const thresholdsMetCount =
     activeRecord?.thresholdsMetCount ??
     [prMet, p3Met, powerMet].filter(Boolean).length;
-  const bobotLolos = piScore ?? 0;
+
+  const metParamNames = [
+    prMet ? 'PR' : '',
+    p3Met ? 'P3.0' : '',
+    powerMet ? 'Real Power' : '',
+  ].filter(Boolean);
+
+  const isEvaluated = Boolean(hasBaseline && activeRecord && activeRecord.overallStatus !== 'INSUFFICIENT DATA');
 
   const isRecommendWW =
-    activeRecord?.overallStatus === 'RECOMMEND WATER WASH' ||
-    (thresholdsMetCount >= WATER_WASH_DECISION_RULES.minIndicatorsMet &&
-      bobotLolos >= WATER_WASH_DECISION_RULES.minRecommendWeight);
+    isEvaluated &&
+    (activeRecord?.overallStatus === 'RECOMMEND WATER WASH' ||
+      thresholdsMetCount >= WATER_WASH_DECISION_RULES.minIndicatorsMet);
 
   const isMonitoring =
+    isEvaluated &&
     !isRecommendWW &&
     (activeRecord?.overallStatus === 'CAUTION' ||
       activeRecord?.overallStatus === 'MONITORING' ||
       activeRecord?.overallStatus === 'EARLY MONITORING' ||
-      (bobotLolos >= WATER_WASH_DECISION_RULES.minPantauWeight && bobotLolos < WATER_WASH_DECISION_RULES.minRecommendWeight));
+      thresholdsMetCount === 2);
 
-  const isNormal = !isRecommendWW && !isMonitoring && hasBaseline && piScore !== null;
+  const isNormal = isEvaluated && !isRecommendWW && !isMonitoring;
 
-  let piBadgeColor = 'bg-slate-100 text-slate-700 border-slate-300';
-  let piBadgeText = 'AWAITING DATA';
-  let piGaugeBarColor = 'bg-slate-300';
+  let thresholdBadgeColor = 'bg-slate-100 text-slate-700 border-slate-300';
+  let thresholdBadgeText = 'AWAITING DATA';
+  let activeSegmentColor = 'bg-slate-300';
 
-  if (hasBaseline && piScore !== null) {
+  if (isEvaluated) {
     if (isRecommendWW) {
-      piBadgeColor = 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
-      piBadgeText = `CRITICAL (≥${WATER_WASH_DECISION_RULES.minRecommendWeight}%)`;
-      piGaugeBarColor = 'bg-rose-600';
+      thresholdBadgeColor = 'bg-rose-100 text-rose-800 border-rose-300 font-bold';
+      thresholdBadgeText = 'WATER WASH (3/3)';
+      activeSegmentColor = 'bg-rose-600';
     } else if (isMonitoring) {
-      piBadgeColor = 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
-      piBadgeText = 'CAUTION';
-      piGaugeBarColor = 'bg-amber-500';
+      thresholdBadgeColor = 'bg-amber-100 text-amber-800 border-amber-300 font-bold';
+      thresholdBadgeText = 'CAUTION (2/3)';
+      activeSegmentColor = 'bg-amber-500';
     } else {
-      piBadgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold';
-      piBadgeText = `NORMAL (<${WATER_WASH_DECISION_RULES.minPantauWeight}%)`;
-      piGaugeBarColor = 'bg-emerald-600';
+      thresholdBadgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-300 font-bold';
+      thresholdBadgeText = 'NORMAL (0–1/3)';
+      activeSegmentColor = 'bg-emerald-500';
     }
   }
+
+  const thresholdSummaryText = !isEvaluated
+    ? 'Reference baseline required to evaluate parameter thresholds.'
+    : thresholdsMetCount === 3
+    ? `All 3 of 3 parameters met threshold (${metParamNames.length > 0 ? metParamNames.join(', ') : 'PR, P3.0, Real Power'}).`
+    : thresholdsMetCount > 0
+    ? `${thresholdsMetCount} of 3 parameters met threshold (${metParamNames.join(', ')}).`
+    : '0 of 3 parameters met threshold.';
 
   // Helper formatting
   const formatChange = (
@@ -359,7 +371,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   const isBaseline = baseline?.date === r.date;
                   return (
                     <option key={r.id || r.date} value={r.id || r.date}>
-                      {r.date} {isLatest ? '★ (Latest)' : ''} {isBaseline ? '🎯 (Baseline)' : ''} {r.isWaterWashEvent ? '💧 (WW)' : ''} — PI: {r.performanceIndex !== null && r.performanceIndex !== undefined ? `${r.performanceIndex}%` : '—'}
+                      {r.date} {isLatest ? '★ (Latest)' : ''} {isBaseline ? '🎯 (Baseline)' : ''} {r.isWaterWashEvent ? '💧 (WW)' : ''} — {r.overallStatus !== 'INSUFFICIENT DATA' && hasBaseline ? `${r.thresholdsMetCount}/3 Met` : '—'}
                     </option>
                   );
                 })}
@@ -423,45 +435,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Right: Performance Index (Bobot Lolos) Progress & Summary */}
+          {/* Right: Parameter Thresholds Met (0/3 - 3/3) Progress & Summary */}
           <div className="lg:w-1/2 flex flex-col justify-center space-y-2 lg:pl-5 lg:border-l lg:border-slate-300/40">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-800">Bobot Indikator Lolos:</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded border ${piBadgeColor}`}>
-                  {piBadgeText}
+                <span className="text-xs font-bold text-slate-800">Parameter Thresholds Met:</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded border ${thresholdBadgeColor}`}>
+                  {thresholdBadgeText}
                 </span>
               </div>
               <div className="flex items-baseline gap-1 shrink-0">
                 <span className="text-lg font-black text-slate-900 tracking-tight">
-                  {piScore !== null ? `${piScore}%` : '—'}
+                  {isEvaluated ? thresholdsMetCount : '—'}
                 </span>
-                <span className="text-xs font-semibold text-slate-400">/ 100%</span>
+                <span className="text-xs font-semibold text-slate-400">/ 3</span>
               </div>
             </div>
 
-            {/* Visual Progress Bar with Threshold Markers (Pantau, Recommend WW) */}
+            {/* 3-Segment Parameter Meter */}
             <div className="space-y-1">
-              <div className="relative h-2.5 w-full bg-slate-200/80 rounded-full overflow-hidden border border-slate-300/60">
-                <div
-                  className={`h-full transition-all duration-500 ${piGaugeBarColor}`}
-                  style={{ width: `${Math.min(100, Math.max(0, piScore ?? 0))}%` }}
-                />
+              <div className="grid grid-cols-3 gap-1.5">
+                {[1, 2, 3].map((step) => {
+                  const isFilled = isEvaluated && thresholdsMetCount >= step;
+                  return (
+                    <div
+                      key={step}
+                      className={`h-2.5 rounded-full transition-all duration-300 ${
+                        isFilled ? activeSegmentColor : 'bg-slate-200/80 border border-slate-300/50'
+                      }`}
+                    />
+                  );
+                })}
               </div>
 
               {/* Scale labels */}
-              <div className="relative flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>0%</span>
-                <span className="text-amber-800 font-bold">{WATER_WASH_DECISION_RULES.minPantauWeight}% (Caution)</span>
-                <span className="text-rose-800 font-bold">{WATER_WASH_DECISION_RULES.minRecommendWeight}% (WW Target)</span>
-                <span>100%</span>
+              <div className="grid grid-cols-3 gap-1.5 text-[10px] font-mono">
+                <span className={isNormal ? 'text-emerald-800 font-bold' : 'text-slate-500'}>
+                  0–1/3 (Normal)
+                </span>
+                <span className={`text-center ${isMonitoring ? 'text-amber-800 font-bold' : 'text-slate-500'}`}>
+                  2/3 (Caution)
+                </span>
+                <span className={`text-right ${isRecommendWW ? 'text-rose-800 font-bold' : 'text-slate-500'}`}>
+                  3/3 (Water Wash)
+                </span>
               </div>
             </div>
 
             {/* Concise summary line and last reading date */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-1 border-t border-slate-200/60 text-xs">
               <span className="font-semibold text-slate-800">
-                {thresholdsMetCount} of 3 parameter thresholds met with combined weight {bobotLolos}%.
+                {thresholdSummaryText}
               </span>
               {!isHistorical && activeRecord && (
                 <span className="text-[11px] text-slate-500 whitespace-nowrap">
@@ -567,29 +591,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Unified 3 Performance Parameters Grid (PR, P3.0, Real Power) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
-          {/* PR Card (35%) */}
+          {/* PR Card */}
           <div className={`border rounded-md p-3.5 transition-colors shadow-2xs ${
             isPrInvalid ? 'bg-rose-50/60 border-rose-300' : prMet ? 'bg-rose-50/25 border-rose-200' : 'bg-white border-slate-200 hover:border-slate-300'
           }`}>
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-900">PR</span>
-                <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200">
-                  Weight: {INDICATOR_WEIGHTS.pr}%
-                </span>
-              </div>
+              <span className="text-xs font-bold text-slate-900">PR</span>
               <span className={`text-[11px] px-2 py-0.5 rounded border font-semibold ${
                 isPrInvalid ? 'bg-rose-100 text-rose-900 border-rose-300 font-bold' : prMet ? 'bg-rose-50 text-rose-800 border-rose-300' : 'bg-emerald-50 text-emerald-800 border-emerald-300'
               }`}>
-                {isPrInvalid ? 'Data Error' : prMet ? `Met (≥${thresholds.prWWThreshold}%)` : 'Normal'}
+                {isPrInvalid ? 'Data Error' : prMet ? `Melebihi (≥${thresholds.prWWThreshold}%)` : 'Normal'}
               </span>
             </div>
             <div className="mt-2.5 flex items-baseline justify-between">
               <div className="text-lg font-extrabold text-slate-900 tracking-tight font-mono">
                 {activeRecord ? activeRecord.pr.toFixed(4) : '—'}
-              </div>
-              <div className="text-xs font-bold text-slate-700">
-                Score: <span className={prMet ? 'text-rose-700' : 'text-slate-500'}>{contrib ? `${contrib.pr}%` : prMet ? `${INDICATOR_WEIGHTS.pr}%` : '0%'}</span>
               </div>
             </div>
             <div className="mt-2 text-xs space-y-1 text-slate-600 border-t border-slate-100 pt-2">
@@ -626,30 +642,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* P3.0 Card (35%) */}
+          {/* P3.0 Card */}
           <div className={`border rounded-md p-3.5 transition-colors shadow-2xs ${
             isP3Invalid ? 'bg-rose-50/60 border-rose-300' : p3Met ? 'bg-rose-50/25 border-rose-200' : 'bg-white border-slate-200 hover:border-slate-300'
           }`}>
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-900">P3.0</span>
-                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                  Weight: {INDICATOR_WEIGHTS.p3}%
-                </span>
-              </div>
+              <span className="text-xs font-bold text-slate-900">P3.0</span>
               <span className={`text-[11px] px-2 py-0.5 rounded border font-semibold ${
                 isP3Invalid ? 'bg-rose-100 text-rose-900 border-rose-300 font-bold' : p3Met ? 'bg-rose-50 text-rose-800 border-rose-300' : 'bg-emerald-50 text-emerald-800 border-emerald-300'
               }`}>
-                {isP3Invalid ? 'Data Error' : p3Met ? `Met (≥${thresholds.p3WWThreshold}%)` : 'Normal'}
+                {isP3Invalid ? 'Data Error' : p3Met ? `Melebihi (≥${thresholds.p3WWThreshold}%)` : 'Normal'}
               </span>
             </div>
             <div className="mt-2.5 flex items-baseline justify-between">
               <div className="text-lg font-extrabold text-slate-900 tracking-tight">
                 {activeRecord ? `${activeRecord.P3_0.toFixed(2)} ` : '— '}
                 <span className="text-xs font-normal text-slate-500">PSIA</span>
-              </div>
-              <div className="text-xs font-bold text-slate-700">
-                Score: <span className={p3Met ? 'text-rose-700' : 'text-slate-500'}>{contrib ? `${contrib.p3}%` : p3Met ? `${INDICATOR_WEIGHTS.p3}%` : '0%'}</span>
               </div>
             </div>
             <div className="mt-2 text-xs space-y-1 text-slate-600 border-t border-slate-100 pt-2">
@@ -686,30 +694,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          {/* Real Power Card (30%) */}
+          {/* Real Power Card */}
           <div className={`border rounded-md p-3.5 transition-colors shadow-2xs ${
             isPowerInvalid ? 'bg-rose-50/60 border-rose-300' : powerMet ? 'bg-rose-50/25 border-rose-200' : 'bg-white border-slate-200 hover:border-slate-300'
           }`}>
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-slate-100">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-slate-900">Real Power</span>
-                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
-                  Weight: {INDICATOR_WEIGHTS.power}%
-                </span>
-              </div>
+              <span className="text-xs font-bold text-slate-900">Real Power</span>
               <span className={`text-[11px] px-2 py-0.5 rounded border font-semibold ${
                 isPowerInvalid ? 'bg-rose-100 text-rose-900 border-rose-300 font-bold' : powerMet ? `bg-rose-50 text-rose-800 border-rose-300` : 'bg-emerald-50 text-emerald-800 border-emerald-300'
               }`}>
-                {isPowerInvalid ? 'Data Error' : powerMet ? `Met (≥${thresholds.powerWWThreshold}%)` : 'Normal'}
+                {isPowerInvalid ? 'Data Error' : powerMet ? `Melebihi (≥${thresholds.powerWWThreshold}%)` : 'Normal'}
               </span>
             </div>
             <div className="mt-2.5 flex items-baseline justify-between">
               <div className="text-lg font-extrabold text-slate-900 tracking-tight">
                 {activeRecord ? `${activeRecord.realPower.toFixed(2)} ` : '— '}
                 <span className="text-xs font-normal text-slate-500">MW</span>
-              </div>
-              <div className="text-xs font-bold text-slate-700">
-                Score: <span className={powerMet ? 'text-rose-700' : 'text-slate-500'}>{contrib ? `${contrib.power}%` : powerMet ? `${INDICATOR_WEIGHTS.power}%` : '0%'}</span>
               </div>
             </div>
             <div className="mt-2 text-xs space-y-1 text-slate-600 border-t border-slate-100 pt-2">
@@ -760,11 +760,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="text-slate-500 font-medium">Status Gerbang Rekomendasi WW:</span>
                 {isRecommendWW ? (
                   <span className="font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                    Terpenuhi ({thresholdsMetCount}/3 Lolos, Bobot {bobotLolos}%)
+                    Terpenuhi ({thresholdsMetCount}/3 Parameter Lolos)
                   </span>
                 ) : (
                   <span className="font-medium text-slate-700 bg-white px-2 py-0.5 rounded border border-slate-200">
-                    {thresholdsMetCount}/{WATER_WASH_DECISION_RULES.minIndicatorsMet} Indikator • {bobotLolos}%/{WATER_WASH_DECISION_RULES.minRecommendWeight}% Bobot
+                    {thresholdsMetCount}/3 Parameter Lolos
                   </span>
                 )}
                 <button
@@ -790,7 +790,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </div>
                 <p className="text-slate-600 text-[11px]">
-                  Kriteria terpenuhi: <strong>Indikator Lolos ≥ {WATER_WASH_DECISION_RULES.minIndicatorsMet}</strong> (dari 3) <strong>DAN</strong> total <strong>Bobot Lolos ≥ {WATER_WASH_DECISION_RULES.minRecommendWeight}%</strong>.
+                  <strong>Semua 3 dari 3 parameter</strong> (PR, P3.0, Real Power) melampaui ambang batas deteriorasi (<strong>3/3</strong>).
                 </p>
               </div>
 
@@ -805,7 +805,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </div>
                 <p className="text-slate-600 text-[11px]">
-                  Kriteria WW belum terpenuhi, dan: <strong>Bobot Lolos {WATER_WASH_DECISION_RULES.minPantauWeight}% – {WATER_WASH_DECISION_RULES.maxPantauWeight}%</strong>.
+                  <strong>2 dari 3 parameter</strong> melampaui ambang batas deteriorasi (<strong>2/3</strong>).
                 </p>
               </div>
 
@@ -820,7 +820,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </div>
                 <p className="text-slate-600 text-[11px]">
-                  Operasi turbin gas berada dalam batas normal: <strong>Bobot Lolos &lt; {WATER_WASH_DECISION_RULES.minPantauWeight}%</strong>.
+                  <strong>0 atau 1 dari 3 parameter</strong> melampaui ambang batas deteriorasi (<strong>0–1/3</strong>).
                 </p>
               </div>
             </div>

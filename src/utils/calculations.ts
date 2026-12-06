@@ -26,23 +26,22 @@ import {
 } from '../data/initialData';
 
 /**
- * Pure AND Gate Decision Helper for Water Wash Recommendation:
- * Evaluates whether the criteria for RECOMMEND WATER WASH are met:
- * (thresholdsMetCount >= minIndicatorsMet) AND (bobotLolos >= minRecommendWeight)
+ * Pure Parameter-Count Decision Helper for Water Wash Recommendation:
+ * Evaluates whether all 3 required parameters (PR, P3.0, Real Power) met threshold (3/3).
  */
 export function checkWaterWashRecommendCondition(
   thresholdsMetCount: number,
-  bobotLolos: number
+  _bobotLolos?: number
 ): boolean {
-  return (
-    thresholdsMetCount >= WATER_WASH_DECISION_RULES.minIndicatorsMet &&
-    bobotLolos >= WATER_WASH_DECISION_RULES.minRecommendWeight
-  );
+  return thresholdsMetCount >= WATER_WASH_DECISION_RULES.minIndicatorsMet;
 }
 
 /**
  * Evaluates the full Water Wash operational status classification based on
- * indicators met count and combined weight (Performance Index).
+ * the number of parameters meeting deterioration thresholds:
+ * - 3/3 parameters met -> RECOMMEND WATER WASH
+ * - 2/3 parameters met -> CAUTION
+ * - 0/3 or 1/3 parameters met -> NORMAL
  */
 export function evaluateWaterWashDecision(params: {
   evaluatedIndicatorsCount: number;
@@ -63,17 +62,15 @@ export function evaluateWaterWashDecision(params: {
   } = params;
 
   const bobotLolos = performanceIndex ?? 0;
-  const isRecommendWaterWash = checkWaterWashRecommendCondition(thresholdsMetCount, bobotLolos);
-  const isBobotInPantauRange =
-    bobotLolos >= WATER_WASH_DECISION_RULES.minPantauWeight &&
-    bobotLolos <= WATER_WASH_DECISION_RULES.maxPantauWeight;
+  const isRecommendWaterWash = checkWaterWashRecommendCondition(thresholdsMetCount);
+  const isCaution = !isRecommendWaterWash && thresholdsMetCount === 2;
 
   let overallStatus: OverallWaterWashStatus = 'INSUFFICIENT DATA';
-  if (evaluatedIndicatorsCount < WATER_WASH_DECISION_RULES.minIndicatorsMet || !hasBaseline || performanceIndex === null) {
+  if (evaluatedIndicatorsCount < WATER_WASH_DECISION_RULES.minIndicatorsMet || !hasBaseline) {
     overallStatus = 'INSUFFICIENT DATA';
   } else if (isRecommendWaterWash) {
     overallStatus = 'RECOMMEND WATER WASH';
-  } else if (isBobotInPantauRange) {
+  } else if (isCaution) {
     overallStatus = 'CAUTION';
   } else {
     overallStatus = 'NORMAL';
@@ -82,7 +79,7 @@ export function evaluateWaterWashDecision(params: {
   return {
     overallStatus,
     isRecommendWaterWash,
-    isBobotInPantauRange,
+    isBobotInPantauRange: isCaution,
     bobotLolos,
   };
 }
@@ -755,39 +752,30 @@ export function evaluateOperationalRecord(
   let overallStatus: OverallWaterWashStatus = decision.overallStatus;
   const {
     isRecommendWaterWash,
-    isBobotInPantauRange,
-    bobotLolos,
+    isBobotInPantauRange: isCaution,
   } = decision;
 
+  const reachedNames = [
+    prThresholdReached ? 'PR' : '',
+    p3ThresholdReached ? 'P3.0' : '',
+    powerThresholdReached ? 'Real Power' : '',
+  ].filter(Boolean);
+
   if (overallStatus === 'INSUFFICIENT DATA') {
-    statusExplanation = 'Reference baseline required for deterioration & Performance Index calculation.';
+    statusExplanation = 'Reference baseline required for deterioration & threshold evaluation.';
   } else if (isRecommendWaterWash) {
     overallStatus = 'RECOMMEND WATER WASH';
-    statusExplanation = `${thresholdsMetCount} of 3 parameter thresholds met with combined weight ${bobotLolos}%.`;
-  } else if (isBobotInPantauRange) {
+    statusExplanation = `All ${thresholdsMetCount} of 3 parameters met threshold (${reachedNames.join(', ')}).`;
+  } else if (isCaution) {
     overallStatus = 'CAUTION';
-    const reachedNames = [
-      prThresholdReached ? 'PR' : '',
-      p3ThresholdReached ? 'P3.0' : '',
-      powerThresholdReached ? 'Real Power' : '',
-    ].filter(Boolean);
-    if (reachedNames.length > 0) {
-      statusExplanation = `Status Caution: Bobot indikator lolos ${bobotLolos}% (rentang ${WATER_WASH_DECISION_RULES.minPantauWeight}% - ${WATER_WASH_DECISION_RULES.maxPantauWeight}%). Parameter lolos ambang: ${reachedNames.join(', ')} (${thresholdsMetCount}/3).`;
-    } else {
-      statusExplanation = `Status Caution: Bobot indikator lolos ${bobotLolos}% (rentang ${WATER_WASH_DECISION_RULES.minPantauWeight}% - ${WATER_WASH_DECISION_RULES.maxPantauWeight}%).`;
-    }
+    statusExplanation = reachedNames.length > 0
+      ? `Status Caution: ${thresholdsMetCount} of 3 parameters met threshold (${reachedNames.join(', ')}).`
+      : `Status Caution: ${thresholdsMetCount} of 3 parameters met threshold.`;
   } else {
     overallStatus = 'NORMAL';
-    const reachedNames = [
-      prThresholdReached ? 'PR' : '',
-      p3ThresholdReached ? 'P3.0' : '',
-      powerThresholdReached ? 'Real Power' : '',
-    ].filter(Boolean);
-    if (reachedNames.length > 0) {
-      statusExplanation = `Status Normal: Bobot indikator lolos ${bobotLolos}% (<${WATER_WASH_DECISION_RULES.minPantauWeight}%). Parameter lolos tunggal: ${reachedNames.join(', ')}.`;
-    } else {
-      statusExplanation = `Status Normal: Beroperasi normal (Bobot lolos: ${bobotLolos}%).`;
-    }
+    statusExplanation = reachedNames.length > 0
+      ? `Status Normal: ${thresholdsMetCount} of 3 parameters met threshold (${reachedNames.join(', ')}).`
+      : 'Status Normal: 0 of 3 parameters met threshold.';
   }
 
   const pt006Value = input.pt006 ?? (input.P1_7 > 0 ? input.P1_7 : null);

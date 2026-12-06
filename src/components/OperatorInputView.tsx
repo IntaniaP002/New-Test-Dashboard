@@ -2312,7 +2312,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                         <th className="py-2 px-2 text-right whitespace-nowrap">PT007 (PSIA)</th>
                         <th className="py-2 px-2 text-right whitespace-nowrap">PR</th>
                         <th className="py-2 px-2 text-right whitespace-nowrap">Power (MW)</th>
-                        <th className="py-2 px-1.5 text-center whitespace-nowrap">Perf. Index</th>
+                        <th className="py-2 px-1.5 text-center whitespace-nowrap">Params Met</th>
                         <th className="py-2 px-1.5 text-center whitespace-nowrap">Baseline</th>
                         <th className="py-2 px-1.5 text-center whitespace-nowrap">WW Status</th>
                         {(onEditRecord || onDeleteRecord) && <th className="py-2 px-1.5 text-center whitespace-nowrap">Aksi</th>}
@@ -2387,19 +2387,19 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                               {r.realPower.toFixed(2)}
                             </td>
 
-                            {/* Perf. Index */}
+                            {/* Params Met (0/3 - 3/3) */}
                             <td className="py-2 px-1.5 text-center whitespace-nowrap">
-                              {r.performanceIndex !== null && r.performanceIndex !== undefined ? (
+                              {r.overallStatus !== 'INSUFFICIENT DATA' && r.performanceIndex !== null && r.performanceIndex !== undefined ? (
                                 <span
                                   className={`inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border ${
-                                    r.performanceIndex >= 80
+                                    r.thresholdsMetCount >= 3
                                       ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                      : r.performanceIndex >= 50
+                                      : r.thresholdsMetCount === 2
                                       ? 'bg-amber-100 text-amber-800 border-amber-300'
                                       : 'bg-emerald-100 text-emerald-800 border-emerald-300'
                                   }`}
                                 >
-                                  {r.performanceIndex}%
+                                  {r.thresholdsMetCount}/3
                                 </span>
                               ) : (
                                 <span className="text-slate-400 text-xs">—</span>

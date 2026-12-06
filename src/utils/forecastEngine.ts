@@ -34,7 +34,6 @@ import {
 } from '../types';
 import {
   FIXED_FORECAST_THRESHOLDS,
-  INDICATOR_WEIGHTS,
   WATER_WASH_DECISION_RULES,
 } from '../data/initialData';
 import { checkWaterWashRecommendCondition } from './calculations';
@@ -671,19 +670,14 @@ export function calculateOverallForecast(
   const daysP3 = getParamCombinationDays(p3Forecast);
   const daysPower = getParamCombinationDays(powerForecast);
 
-  // Gerbang keputusan AND murni: (jumlah indikator lolos >= 3) DAN (bobot indikator yang lolos >= 80%)
+  // Gerbang keputusan berbasis jumlah parameter: 3/3 parameter melampaui ambang batas
   const prReached = prForecast.status === 'THRESHOLD REACHED';
   const p3Reached = p3Forecast.status === 'THRESHOLD REACHED';
   const powerReached = powerForecast.status === 'THRESHOLD REACHED';
 
-  let reachedWeight = 0;
-  if (prReached) reachedWeight += INDICATOR_WEIGHTS.pr;
-  if (p3Reached) reachedWeight += INDICATOR_WEIGHTS.p3;
-  if (powerReached) reachedWeight += INDICATOR_WEIGHTS.power;
-
   const reachedCount = [prReached, p3Reached, powerReached].filter(Boolean).length;
   // Sinkron dengan gerbang keputusan evaluateOperationalRecord (checkWaterWashRecommendCondition)
-  const isConditionSatisfied = checkWaterWashRecommendCondition(reachedCount, reachedWeight);
+  const isConditionSatisfied = checkWaterWashRecommendCondition(reachedCount);
 
   // Reached parameters tracking
   const reachedParameters: ForecastParameter[] = [];
@@ -719,11 +713,11 @@ export function calculateOverallForecast(
   }
 
   // Deteksi status operasional saat ini (CAUTION / MONITORING vs NORMAL):
-  // Saat bobot lolos 50% - 79% (2 dari 3 parameter lolos ambang batas)
+  // Saat 2 dari 3 parameter melampaui ambang batas (2/3)
   const latestRecord = cycleRecords[cycleRecords.length - 1];
   const isPantauOperationalState =
     !isConditionSatisfied &&
-    (latestRecord?.overallStatus === 'CAUTION' || latestRecord?.overallStatus === 'MONITORING' || reachedWeight >= 50);
+    (latestRecord?.overallStatus === 'CAUTION' || latestRecord?.overallStatus === 'MONITORING' || reachedCount === 2);
 
   let forecastWW: number | null = rawForecastWW;
   let isPantauCapped = false;
@@ -731,13 +725,13 @@ export function calculateOverallForecast(
 
   if (!isConditionSatisfied && isPantauOperationalState) {
     // Batas aman jendela pemantauan (Caution Ceiling):
-    // Ketika mesin sudah berstatus CAUTION (2 parameter lolos / bobot >= 50%),
+    // Ketika mesin sudah berstatus CAUTION (2 dari 3 parameter melampaui ambang batas),
     // kondisi mesin sudah mengalami degradasi kritis dan masuk tahap pemantauan ketat.
     // Waktu toleransi pemantauan & persiapan Water Wash dibatasi maksimal MAX_PANTAU_FORECAST_DAYS (15 hari).
     if (rawForecastWW === null || rawForecastWW > MAX_PANTAU_FORECAST_DAYS) {
       forecastWW = MAX_PANTAU_FORECAST_DAYS;
       isPantauCapped = true;
-      pantauExplanation = `Dibatasi batas atas Status Caution (Maksimal ${MAX_PANTAU_FORECAST_DAYS} hari, justifikasi: 22 hari tercepat historis - 7 hari observasi regresi). Bobot deteriorasi ${reachedWeight}% (${reachedCount}/3 parameter lolos ambang batas).`;
+      pantauExplanation = `Dibatasi batas atas Status Caution (Maksimal ${MAX_PANTAU_FORECAST_DAYS} hari, justifikasi: 22 hari tercepat historis - 7 hari observasi regresi). ${reachedCount}/3 parameter melampaui ambang batas.`;
     }
   }
 
