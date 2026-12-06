@@ -1304,7 +1304,7 @@ export const OperatorInputView: React.FC<OperatorInputViewProps> = ({
                   {latestEfisiensiRecord ? (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 font-mono text-xs">
                       <div className={`p-2.5 bg-white/95 rounded-lg border ${metricBorderClass} shadow-2xs`}>
-                        <span className="text-[10px] text-slate-500 font-sans block">PR (P3/P1)</span>
+                        <span className="text-[10px] text-slate-500 font-sans block">PR (P3.0/P1.7)</span>
                         <strong className="text-slate-900 font-bold text-xs sm:text-sm">{latestEfisiensiRecord.pr.toFixed(4)}</strong>
                         <span className={`text-[10px] block font-sans ${latestEfisiensiRecord.prDeterioration && latestEfisiensiRecord.prDeterioration >= thresholds.prWWThreshold ? 'text-rose-700 font-bold' : 'text-slate-500'}`}>
                           {latestEfisiensiRecord.prDeterioration !== null ? `${latestEfisiensiRecord.prDeterioration}%` : '—'}

@@ -779,25 +779,15 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
       ) : (
         /* CASE 4: TREND NOT INCREASING (SLOPE <= 0) -> >120 JAM OPERASI / >30 HARI (KONDISI STABIL) */
         <div className="p-4 bg-emerald-50/90 border border-emerald-300 rounded text-xs text-emerald-950 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5">
-            <div className="p-3 rounded-xl bg-emerald-600 text-white border border-emerald-700 shadow-xs shrink-0">
-              <CheckCircle2 className="w-6 h-6" />
+          <div className="flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-emerald-600 text-white border border-emerald-700 shadow-xs shrink-0">
+              <CheckCircle2 className="w-5 h-5" />
             </div>
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-2">
-                <span className="text-[10px] font-bold bg-emerald-200 text-emerald-900 border border-emerald-300 px-2 py-0.5 rounded-full">
-                  KONDISI STABIL
-                </span>
-              </div>
-              <div className="text-base font-extrabold text-emerald-950 mt-0.5">
-                Water Wash Selanjutnya: <span className="text-emerald-700">Belum Diperlukan (&gt;120 Jam Operasi / &gt;30 Hari Lagi)</span>
-              </div>
-              <p className="text-emerald-800 text-xs mt-1">
-                Laju penurunan performa (slope) pada parameter kunci stabil atau membaik (≤ 0). Kriteria PR AND P3.0 AND Real Power tidak diproyeksikan tercapai dalam waktu dekat (asumsi operasional {rhPerDay} jam/hari).
-              </p>
+            <div className="text-base font-extrabold text-emerald-950">
+              Water Wash Selanjutnya: <span className="text-emerald-700">Belum Diperlukan (&gt;120 Jam Operasi / &gt;30 Hari Lagi)</span>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-xs bg-white/90 border border-emerald-200 px-3 py-2 rounded self-start md:self-auto">
+          <div className="flex items-center gap-2 text-xs bg-white/90 border border-emerald-200 px-3 py-2 rounded self-start md:self-auto shrink-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span className="text-slate-700 font-medium">Performa Kompresor Stabil</span>
           </div>
