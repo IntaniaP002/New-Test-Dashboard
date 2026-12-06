@@ -13,7 +13,6 @@ import {
   Activity,
   Target,
   LayoutGrid,
-  Layers,
   Info,
   ChevronDown,
   X,
@@ -1018,32 +1017,11 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
           </div>
         </div>
 
-        {/* Forecast Status Notice */}
-        {selectedParamChart === 'ALL' ? (
-          <div className="flex items-center justify-between text-xs px-1 flex-wrap gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-bold text-slate-800 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5 text-sky-600" />
-                Semua Parameter (All 3 Parameters Overview)
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-500 text-[11px] flex-wrap">
-              <span className="px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-700 border border-slate-200">
-                Periode: {timePeriod === 'daily' ? 'Harian (Daily)' : timePeriod === 'weekly' ? 'Mingguan (Weekly avg)' : 'Bulanan (Monthly avg)'}
-              </span>
-              <span>
-                Ambang Batas: PR ({FIXED_FORECAST_THRESHOLDS.PR}%), P3.0 ({FIXED_FORECAST_THRESHOLDS.P3_0}%), Real Power ({FIXED_FORECAST_THRESHOLDS.realPower}%)
-              </span>
-            </div>
-          </div>
-        ) : (
+        {/* Forecast Status Notice (Single Parameter Detail Only) */}
+        {selectedParamChart !== 'ALL' && (
           <div className="flex items-center justify-between text-xs px-1 flex-wrap gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-slate-700">{activeFc.displayName}</span>
-              <span className="text-slate-400">•</span>
-              <span className="px-2 py-0.5 rounded font-semibold text-[11px] bg-slate-100 text-slate-700 border border-slate-200">
-                Periode: {timePeriod === 'daily' ? 'Harian (Daily)' : timePeriod === 'weekly' ? 'Mingguan (Weekly avg)' : 'Bulanan (Monthly avg)'}
-              </span>
               <span className="text-slate-400">•</span>
               {activeFc.status === 'THRESHOLD REACHED' ? (
                 <span className="text-rose-700 font-black flex items-center gap-1">
