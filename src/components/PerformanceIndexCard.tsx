@@ -80,7 +80,7 @@ export const PerformanceIndexCard: React.FC<PerformanceIndexCardProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>Parameter Thresholds Met</span>
+              <span>Parameter Melebihi Ambang Batas</span>
               <span className={`text-[10px] px-2 py-0.5 rounded border ${badgeColor}`}>
                 {badgeText}
               </span>

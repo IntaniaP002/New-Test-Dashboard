@@ -571,7 +571,7 @@ export const ForecastWidget: React.FC<ForecastWidgetProps> = ({
           </div>
           <div>
             <h3 className="text-sm font-bold text-slate-900 tracking-tight">
-              Water Washing Early Warning Forecast
+              Trending Parameter Kompresor
             </h3>
           </div>
         </div>

@@ -284,12 +284,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }
 
   const thresholdSummaryText = !isEvaluated
-    ? 'Reference baseline required to evaluate parameter thresholds.'
+    ? 'Baseline referensi diperlukan untuk mengevaluasi ambang batas parameter.'
     : thresholdsMetCount === 3
-    ? `All 3 of 3 parameters met threshold (${metParamNames.length > 0 ? metParamNames.join(', ') : 'PR, P3.0, Real Power'}).`
+    ? `Semua 3 dari 3 parameter melebihi ambang batas (${metParamNames.length > 0 ? metParamNames.join(', ') : 'PR, P3.0, Real Power'}).`
     : thresholdsMetCount > 0
-    ? `${thresholdsMetCount} of 3 parameters met threshold (${metParamNames.join(', ')}).`
-    : '0 of 3 parameters met threshold.';
+    ? `${thresholdsMetCount} dari 3 parameter melebihi ambang batas (${metParamNames.join(', ')}).`
+    : '0 dari 3 parameter melebihi ambang batas.';
 
   // Helper formatting
   const formatChange = (
@@ -439,7 +439,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="lg:w-1/2 flex flex-col justify-center space-y-2 lg:pl-5 lg:border-l lg:border-slate-300/40">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-slate-800">Parameter Thresholds Met:</span>
+                <span className="text-xs font-bold text-slate-800">Parameter Melebihi Ambang Batas:</span>
                 <span className={`text-[10px] px-2 py-0.5 rounded border ${thresholdBadgeColor}`}>
                   {thresholdBadgeText}
                 </span>
